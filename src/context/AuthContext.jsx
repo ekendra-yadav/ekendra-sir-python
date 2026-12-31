@@ -1,29 +1,24 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase.js';
+import { authApi, isApiConfigured, profilesApi } from '../api/index.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [loading, setLoading] = useState(isApiConfigured);
   const [syncError, setSyncError] = useState('');
 
   const loadOrCreateProfile = useCallback(async (authUser) => {
-    if (!supabase || !authUser) {
+    if (!authUser) {
       setProfile(null);
       return null;
     }
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, email, role, completed_lessons, created_at, last_seen_at')
-      .eq('id', authUser.id)
-      .maybeSingle();
-
+    const { data, error } = await profilesApi.getById(authUser.id);
     if (error) {
       console.error('Failed to load profile:', error);
-      setSyncError('Could not load your account profile. Make sure the Supabase SQL schema has been run.');
+      setSyncError(error.message);
       return null;
     }
 
@@ -34,56 +29,42 @@ export function AuthProvider({ children }) {
         (authUser.user_metadata?.full_name || '').trim() ||
         (authUser.email || 'Student').split('@')[0];
 
-      const { data: inserted, error: insertError } = await supabase
-        .from('profiles')
-        .insert({
-          id: authUser.id,
-          full_name: fallbackName,
-          email: authUser.email,
-          role: 'student',
-          completed_lessons: [],
-        })
-        .select('id, full_name, email, role, completed_lessons, created_at, last_seen_at')
-        .single();
+      const { data: inserted, error: insertError } = await profilesApi.createStudentProfile({
+        id: authUser.id,
+        fullName: fallbackName,
+        email: authUser.email,
+      });
 
       if (insertError) {
         console.error('Failed to create fallback profile:', insertError);
-        setSyncError('Your profile row could not be created. Please run supabase/schema.sql in Supabase.');
+        setSyncError(insertError.message);
         return null;
       }
       activeProfile = inserted;
     }
 
     setSyncError('');
-    setProfile({
-      ...activeProfile,
-      completed_lessons: Array.isArray(activeProfile.completed_lessons) ? activeProfile.completed_lessons : [],
-    });
+    setProfile(activeProfile);
 
-    // Update last_seen_at in the background
-    supabase
-      .from('profiles')
-      .update({ last_seen_at: new Date().toISOString() })
-      .eq('id', authUser.id)
-      .then(({ error: touchError }) => {
-        if (touchError) console.warn('Could not update last_seen_at:', touchError.message);
-      });
+    // Update last_seen_at in the background without blocking UI
+    profilesApi.touchLastSeen(authUser.id).then(({ error: touchError }) => {
+      if (touchError) console.warn('Could not update last_seen_at:', touchError.message);
+    });
 
     return activeProfile;
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) {
+    if (!isApiConfigured) {
       setLoading(false);
       return undefined;
     }
 
     let active = true;
 
-    supabase.auth.getSession().then(async ({ data, error }) => {
+    authApi.getSession().then(async ({ session: currentSession, error }) => {
       if (!active) return;
       if (error) console.error('Error getting session:', error);
-      const currentSession = data?.session || null;
       setSession(currentSession);
       if (currentSession?.user) {
         await loadOrCreateProfile(currentSession.user);
@@ -93,11 +74,11 @@ export function AuthProvider({ children }) {
       if (active) setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const listener = authApi.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
       setSession(nextSession);
       if (nextSession?.user) {
-        // Avoid deadlocking inside onAuthStateChange by deferring DB fetch
+        // Defer DB fetch to avoid blocking inside auth state callback
         setTimeout(() => {
           if (active) loadOrCreateProfile(nextSession.user);
         }, 0);
@@ -109,40 +90,18 @@ export function AuthProvider({ children }) {
 
     return () => {
       active = false;
-      listener?.subscription?.unsubscribe();
+      listener.unsubscribe();
     };
   }, [loadOrCreateProfile]);
 
-  const signUp = async ({ fullName, email, password }) => {
-    if (!supabase) return { error: { message: 'Supabase is not configured yet.' } };
-    const cleanName = fullName.trim();
-    const cleanEmail = email.trim().toLowerCase();
+  const signUp = ({ fullName, email, password }) =>
+    authApi.signUp({ fullName, email, password });
 
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password,
-      options: {
-        data: {
-          full_name: cleanName,
-        },
-      },
-    });
-
-    return { data, error };
-  };
-
-  const signIn = async ({ email, password }) => {
-    if (!supabase) return { error: { message: 'Supabase is not configured yet.' } };
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password,
-    });
-    return { data, error };
-  };
+  const signIn = ({ email, password }) =>
+    authApi.signIn({ email, password });
 
   const signOut = async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
+    await authApi.signOut();
     setSession(null);
     setProfile(null);
     setSyncError('');
@@ -157,22 +116,15 @@ export function AuthProvider({ children }) {
   const saveCompletedLessons = useCallback(
     async (nextLessons) => {
       const userId = session?.user?.id;
-      if (!supabase || !userId) return { error: { message: 'Not signed in.' } };
+      if (!userId) return { error: { message: 'Not signed in.' } };
 
       const unique = Array.from(new Set(nextLessons));
       setProfile((prev) => (prev ? { ...prev, completed_lessons: unique } : prev));
 
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          completed_lessons: unique,
-          last_seen_at: new Date().toISOString(),
-        })
-        .eq('id', userId);
-
+      const { error } = await profilesApi.updateCompletedLessons(userId, unique);
       if (error) {
         console.error('Failed to save completed lessons:', error);
-        setSyncError('Could not save your progress to the database. Please try again.');
+        setSyncError(error.message);
         return { error };
       }
 
@@ -200,7 +152,7 @@ export function AuthProvider({ children }) {
         isAdmin,
         loading,
         syncError,
-        isConfigured: isSupabaseConfigured,
+        isConfigured: isApiConfigured,
         signUp,
         signIn,
         signOut,

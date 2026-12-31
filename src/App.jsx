@@ -10,6 +10,7 @@ import LessonPage from './pages/LessonPage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
+import QuizHistory from './components/QuizHistory.jsx';
 import TutorWidget from './components/TutorWidget.jsx';
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [dark, setDark] = useState(false);
+  const [quizSummary, setQuizSummary] = useState({ totalAttempts: 0, bestFull: null });
 
   const completed = useMemo(() => profile?.completed_lessons || [], [profile]);
 
@@ -232,7 +234,22 @@ export default function App() {
                       : `${completed.length}/${allLessons.length} read`}
                   </small>
                 </div>
+                <div
+                  className={`achievement-card ${quizSummary.bestFull?.pct >= 80 ? 'earned' : ''}`}
+                >
+                  <Trophy size={26} />
+                  <b>Quiz champion</b>
+                  <span>Score 80% or higher on the 25-question Python quiz.</span>
+                  <small>
+                    {quizSummary.bestFull?.pct >= 80
+                      ? `Unlocked (${quizSummary.bestFull.pct}%)`
+                      : quizSummary.bestFull
+                        ? `Best so far: ${quizSummary.bestFull.pct}%`
+                        : 'Not yet attempted'}
+                  </small>
+                </div>
               </div>
+              <QuizHistory onStatsChange={setQuizSummary} />
             </div>
           )}
           {view === 'admin' && isAdmin && <AdminPage totalLessons={allLessons.length} />}

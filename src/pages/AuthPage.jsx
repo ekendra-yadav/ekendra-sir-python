@@ -93,11 +93,7 @@ export default function AuthPage({ dark, setDark }) {
           password,
         });
         if (signInError) {
-          setError(
-            signInError.message === 'Invalid login credentials'
-              ? 'Wrong email or password. Please try again.'
-              : signInError.message || 'Could not log you in. Please try again.'
-          );
+          setError(signInError.message);
         }
       }
     } catch {

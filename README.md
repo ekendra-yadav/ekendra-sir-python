@@ -52,7 +52,7 @@ This website requires users to sign up or log in using **Supabase** (PostgreSQL 
 3. Copy `.env.example` to `.env` in this folder and fill in your values from **Supabase Dashboard → Settings → API**:
    ```env
    VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+   VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
    ```
    *(If you deploy to Vercel/Netlify/etc., add these same two environment variables in your host settings.)*
 4. Restart the dev server (`npm run dev`), open the website, and **sign up** with your own email address.
