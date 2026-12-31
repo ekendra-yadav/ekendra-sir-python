@@ -6,7 +6,11 @@ export const detailedContent = {
         ['Input, process, output', 'Most programs take information (input), work on it (process) and show a result (output). A calculator takes numbers, adds them and displays the total.', 'a = 4\nb = 5\nprint(a + b)   # 9']],
     'What is Python and where is it used?': [
         ['About Python', 'Just like we use languages such as English or Nepali to talk to each other, we use a special computer language—called Python—to talk to a computer and give it instructions. Created by Guido van Rossum in 1991, Python is designed to read almost like plain English instead of confusing robot code. Writing Python feels a lot like writing a simple, step-by-step recipe that your computer can follow right away.'],
-        ['Where it is used', 'Websites (Django, Flask), data analysis (pandas), artificial intelligence, games (Pygame), automation and school projects.'],
+        [
+            'Where it is used',
+            'Because Python is so simple to read and write, people all over the world use it like digital Lego blocks to build amazing things—from popular websites like YouTube (using Django and Flask) and fun video games (using Pygame) to smart artificial intelligence (AI) that can chat with you, data analysis tools (using pandas) that help scientists explore space, and everyday automation for school projects.'
+        ]
+        ,
         ['Why beginners like it', 'You need very little code to get a result. Java needs a class and a main method to print a message; Python needs one line.', 'print("Hello, World!")']],
     'Writing and running the first Python program': [
         ['Steps', '1) Open your editor. 2) Create hello.py. 3) Type the code. 4) Save. 5) Run it.', 'print("Hello, World!")'],
