@@ -1,4 +1,4 @@
-import { ApiError, normalizeError, normalizeFunctionError, requireClient } from './client.js';
+import { ApiError, callYcaApi, normalizeError, requireClient } from './client.js';
 import { PROFILE_FIELDS, normalizeProfile } from './profiles.js';
 import { QUIZ_ATTEMPT_FIELDS } from './quizzes.js';
 
@@ -48,6 +48,21 @@ export const adminApi = {
   },
 
   async fetchDashboardData() {
+    const { data, error } = await callYcaApi('/admin/overview', { method: 'GET' });
+    if (!error && data) {
+      return {
+        users: (data.users || []).map(normalizeProfile),
+        attempts: data.attempts || [],
+        questions: data.questions || [],
+        announcements: data.announcements || [],
+        auditLogs: data.auditLogs || [],
+        snippetCounts: data.snippetCounts || {},
+        usersError: null,
+        attemptsError: null,
+      };
+    }
+
+    // Fallback to direct RLS queries if Edge Function is temporarily unreachable
     const [profilesRes, quizzesRes] = await Promise.all([
       adminApi.listProfiles(),
       adminApi.listQuizAttempts(),
@@ -56,39 +71,30 @@ export const adminApi = {
     return {
       users: profilesRes.data,
       attempts: quizzesRes.data,
-      usersError: profilesRes.error,
+      questions: [],
+      announcements: [],
+      auditLogs: [],
+      snippetCounts: {},
+      usersError: profilesRes.error || error,
       attemptsError: quizzesRes.error,
     };
+  },
+
+  async resetStudentProgress(userId) {
+    if (!userId) {
+      return { data: null, error: new ApiError('A valid student ID is required.') };
+    }
+    return callYcaApi(`/admin/users/${encodeURIComponent(userId)}/reset-progress`, {
+      method: 'POST',
+    });
   },
 
   async removeStudent(userId) {
     if (!userId) {
       return { data: null, error: new ApiError('A valid student ID is required.') };
     }
-    try {
-      const client = requireClient();
-      const { data, error } = await client.functions.invoke('admin-delete-user', {
-        body: { userId },
-      });
-
-      if (error) {
-        return {
-          data: null,
-          error: await normalizeFunctionError(
-            error,
-            'Could not remove that student. Please try again.'
-          ),
-        };
-      }
-      if (data?.error) {
-        return { data: null, error: new ApiError(data.error, { code: 'DELETE_REJECTED' }) };
-      }
-      return { data, error: null };
-    } catch (error) {
-      return {
-        data: null,
-        error: normalizeError(error, 'Could not reach the server to remove this student.'),
-      };
-    }
+    return callYcaApi(`/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+    });
   },
 };

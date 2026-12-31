@@ -1,5 +1,6 @@
-import React from 'react';
-import { ArrowRight, BookOpen, Code2, Compass, Lightbulb, Search, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Code2, Lightbulb, Megaphone, Pin, Search, Sparkles } from 'lucide-react';
+import { announcementsApi } from '../api/index.js';
 
 const icons = { python: '/assets/icons/python.png', turtle: '/assets/icons/turtle.svg', tkinter: '/assets/icons/tkinter.svg', ai: '/assets/icons/ai.png' };
 const quickTopics = [
@@ -10,10 +11,20 @@ const quickTopics = [
 ];
 
 export default function Dashboard({ modules, lessons, completed, onOpenLesson, onOpenModule }) {
+  const [announcements, setAnnouncements] = useState([]);
   const totalTopics = lessons.length;
   const findTopic = (topic) => lessons.find((lesson) => lesson.topic === topic);
   const firstPython = lessons.find((lesson) => lesson.moduleId === 'python');
   const next = lessons.find((lesson) => !completed.includes(lesson.id)) || firstPython || lessons[0];
+
+  useEffect(() => {
+    let active = true;
+    announcementsApi.list().then(({ data, error }) => {
+      if (!active || error) return;
+      setAnnouncements(data.slice(0, 3));
+    });
+    return () => { active = false; };
+  }, []);
 
   return <div className="docs-home">
     <section className="docs-hero">
@@ -34,6 +45,25 @@ export default function Dashboard({ modules, lessons, completed, onOpenLesson, o
         <div className="mentor-nameplate"><span className="mentor-live-dot"/> Your Python tutor <b>Ekendra</b></div>
       </div>
     </section>
+
+    {announcements.length > 0 && (
+      <section className="docs-announcements-section" aria-label="Class announcements">
+        <div className="docs-announcements-head">
+          <span><Megaphone size={14}/> CLASS NOTICES FROM EKENDRA SIR</span>
+        </div>
+        <div className="docs-announcements-grid">
+          {announcements.map((item) => (
+            <article className={`docs-announcement-card ${item.pinned ? 'is-pinned' : ''}`} key={item.id}>
+              <div className="docs-announcement-title">
+                <b>{item.title}</b>
+                {item.pinned && <span className="pin-pill"><Pin size={10}/> Pinned</span>}
+              </div>
+              <p>{item.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
 
     <section className="docs-quick-section">
       <div className="docs-section-heading"><div><span className="eyebrow">QUICK REFERENCE</span><h2>Jump into a topic</h2><p>Choose a useful Python idea and open its documentation page.</p></div><span className="docs-index-pill"><Search size={13}/> Search all topics above</span></div>

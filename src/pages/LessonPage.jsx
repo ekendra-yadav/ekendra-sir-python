@@ -60,7 +60,7 @@ export default function LessonPage({ lesson, index, total, isComplete, onComplet
         <div className="docs-section-eyebrow">WORKING EXAMPLE</div>
         <h2>Example: {lesson.topic}</h2>
         <p className="docs-section-intro">{exampleDescription}</p>
-        <CodePlayground key={lesson.id} initialCode={content.code} expectedOutput={content.output} executionMode={content.type === 'desktop-python' ? 'desktop' : 'browser'}/>
+        <CodePlayground key={lesson.id} lessonId={lesson.id} topic={lesson.topic} initialCode={content.code} expectedOutput={content.output} executionMode={content.type === 'desktop-python' ? 'desktop' : 'browser'}/>
       </section>}
 
       <section className="docs-content-section" id="walkthrough">

@@ -64,3 +64,52 @@ export function requireClient() {
   }
   return supabase;
 }
+
+export async function callYcaApi(subpath, { method = 'GET', body } = {}) {
+  try {
+    const client = requireClient();
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (sessionError || !sessionData?.session?.access_token) {
+      return {
+        data: null,
+        error: new ApiError('Your session expired. Please log in again.', {
+          code: 'UNAUTHORIZED',
+          status: 401,
+        }),
+      };
+    }
+
+    const baseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    const apiKey = (
+      import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      import.meta.env.VITE_SUPABASE_ANON_KEY ||
+      ''
+    ).trim();
+
+    const cleanPath = subpath.startsWith('/') ? subpath : `/${subpath}`;
+    const response = await fetch(`${baseUrl}/functions/v1/yca-api${cleanPath}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${sessionData.session.access_token}`,
+        apikey: apiKey,
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        data: null,
+        error: new ApiError(payload?.error || `Request failed (${response.status})`, {
+          code: 'API_HTTP_ERROR',
+          status: response.status,
+        }),
+      };
+    }
+
+    return { data: payload, error: null };
+  } catch (error) {
+    return { data: null, error: normalizeError(error) };
+  }
+}
