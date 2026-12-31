@@ -40,7 +40,7 @@ export default function LessonPage({ lesson, index, total, isComplete, onComplet
 
       <section className="docs-content-section" id="concept">
         <div className="docs-section-eyebrow">THE IDEA</div>
-        <h2>{lesson.topic.toLowerCase()}?</h2>
+        <h2>{lesson.topic.toLowerCase()}</h2>
         <p className="docs-definition">{content.definition}</p>
         <div className="docs-everyday-example"><span><Lightbulb size={18} /></span><div><b>Think of it this way</b><p>{content.analogy}</p></div></div>
       </section>
