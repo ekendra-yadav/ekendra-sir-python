@@ -11,7 +11,11 @@ export const detailedContent = {
             'Because Python is so simple to read and write, people all over the world use it like digital Lego blocks to build amazing things—from popular websites like YouTube (using Django and Flask) and fun video games (using Pygame) to smart artificial intelligence (AI) that can chat with you, data analysis tools (using pandas) that help scientists explore space, and everyday automation for school projects.'
         ]
         ,
-        ['Why beginners like it', 'You need very little code to get a result. Java needs a class and a main method to print a message; Python needs one line.', 'print("Hello, World!")']],
+        [
+            'Why beginners like it',
+            'With Python, you need very little code to see awesome results right away. Even if you have never written a single line of code before, you can make the computer show a message on your screen with just one simple line—almost like typing a regular English sentence. Because there are fewer tricky symbols and confusing rules to memorize, you can spend less time fixing mistakes and more time being creative and bringing your ideas to life!'
+        ]
+    ],
     'Writing and running the first Python program': [
         ['Steps', '1) Open your editor. 2) Create hello.py. 3) Type the code. 4) Save. 5) Run it.', 'print("Hello, World!")'],
         ['Run from the terminal', 'Open the terminal in the file’s folder and type the command below. On some computers use py or python3.', 'python hello.py'],
