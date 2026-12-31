@@ -186,6 +186,163 @@ create policy "Quiz attempts insert own"
   to authenticated
   with check ((select auth.uid()) = user_id);
 
+-- 8. Saved student Python code per lesson
+create table if not exists public.code_snippets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  lesson_id text not null,
+  topic text not null default '',
+  code text not null,
+  updated_at timestamptz not null default now(),
+  unique (user_id, lesson_id)
+);
+
+create index if not exists code_snippets_user_updated_idx
+  on public.code_snippets (user_id, updated_at desc);
+
+alter table public.code_snippets enable row level security;
+revoke all on public.code_snippets from anon;
+grant select, insert, update, delete on public.code_snippets to authenticated;
+
+drop policy if exists "Code snippets select own or admin" on public.code_snippets;
+create policy "Code snippets select own or admin"
+  on public.code_snippets for select to authenticated
+  using ((select auth.uid()) = user_id or (select private.is_admin()));
+
+drop policy if exists "Code snippets insert own" on public.code_snippets;
+create policy "Code snippets insert own"
+  on public.code_snippets for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Code snippets update own" on public.code_snippets;
+create policy "Code snippets update own"
+  on public.code_snippets for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Code snippets delete own or admin" on public.code_snippets;
+create policy "Code snippets delete own or admin"
+  on public.code_snippets for delete to authenticated
+  using ((select auth.uid()) = user_id or (select private.is_admin()));
+
+-- 9. Class announcements posted by admin
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(trim(title)) between 2 and 140),
+  body text not null check (char_length(trim(body)) between 2 and 2000),
+  pinned boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists announcements_pinned_created_idx
+  on public.announcements (pinned desc, created_at desc);
+
+alter table public.announcements enable row level security;
+revoke all on public.announcements from anon;
+grant select, insert, update, delete on public.announcements to authenticated;
+
+drop policy if exists "Announcements select authenticated" on public.announcements;
+create policy "Announcements select authenticated"
+  on public.announcements for select to authenticated
+  using (true);
+
+drop policy if exists "Announcements insert admin" on public.announcements;
+create policy "Announcements insert admin"
+  on public.announcements for insert to authenticated
+  with check ((select private.is_admin()) and (select auth.uid()) = author_id);
+
+drop policy if exists "Announcements update admin" on public.announcements;
+create policy "Announcements update admin"
+  on public.announcements for update to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
+
+drop policy if exists "Announcements delete admin" on public.announcements;
+create policy "Announcements delete admin"
+  on public.announcements for delete to authenticated
+  using ((select private.is_admin()));
+
+-- 10. Ask Ekendra Sir Q&A
+create table if not exists public.student_questions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  lesson_id text,
+  topic text,
+  question text not null check (char_length(trim(question)) between 4 and 1000),
+  answer text,
+  status text not null default 'open' check (status in ('open', 'answered')),
+  answered_by uuid references public.profiles(id) on delete set null,
+  answered_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists student_questions_user_created_idx
+  on public.student_questions (user_id, created_at desc);
+
+create index if not exists student_questions_status_created_idx
+  on public.student_questions (status, created_at desc);
+
+create index if not exists student_questions_answered_by_idx
+  on public.student_questions (answered_by);
+
+alter table public.student_questions enable row level security;
+revoke all on public.student_questions from anon;
+grant select, insert, update, delete on public.student_questions to authenticated;
+
+drop policy if exists "Questions select own or admin" on public.student_questions;
+create policy "Questions select own or admin"
+  on public.student_questions for select to authenticated
+  using ((select auth.uid()) = user_id or (select private.is_admin()));
+
+drop policy if exists "Questions insert own" on public.student_questions;
+create policy "Questions insert own"
+  on public.student_questions for insert to authenticated
+  with check ((select auth.uid()) = user_id and status = 'open' and answer is null);
+
+drop policy if exists "Questions update admin" on public.student_questions;
+create policy "Questions update admin"
+  on public.student_questions for update to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
+
+drop policy if exists "Questions delete own or admin" on public.student_questions;
+create policy "Questions delete own or admin"
+  on public.student_questions for delete to authenticated
+  using ((select auth.uid()) = user_id or (select private.is_admin()));
+
+-- 11. Immutable admin audit logs
+create table if not exists public.admin_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  admin_id uuid references public.profiles(id) on delete set null,
+  action text not null,
+  target_type text not null,
+  target_id text,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists admin_audit_logs_created_idx
+  on public.admin_audit_logs (created_at desc);
+
+create index if not exists admin_audit_logs_admin_id_idx
+  on public.admin_audit_logs (admin_id);
+
+alter table public.admin_audit_logs enable row level security;
+revoke all on public.admin_audit_logs from anon;
+grant select, insert on public.admin_audit_logs to authenticated;
+
+drop policy if exists "Audit logs select admin" on public.admin_audit_logs;
+create policy "Audit logs select admin"
+  on public.admin_audit_logs for select to authenticated
+  using ((select private.is_admin()));
+
+drop policy if exists "Audit logs insert admin" on public.admin_audit_logs;
+create policy "Audit logs insert admin"
+  on public.admin_audit_logs for insert to authenticated
+  with check ((select private.is_admin()) and (select auth.uid()) = admin_id);
+
 -- =====================================================================
 -- MAKE YOURSELF THE ONLY ADMIN:
 -- 1. Open your website and sign up with your own email address.
